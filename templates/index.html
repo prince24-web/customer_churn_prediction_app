@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Monarch — Churn Predictor</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg:        #0a0c10;
+    --surface:   #111520;
+    --border:    #1e2535;
+    --border2:   #2a3347;
+    --accent:    #3b82f6;
+    --accent2:   #60a5fa;
+    --danger:    #ef4444;
+    --success:   #22c55e;
+    --warn:      #f59e0b;
+    --text:      #e2e8f0;
+    --muted:     #64748b;
+    --mono:      'JetBrains Mono', monospace;
+    --sans:      'Space Grotesk', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── NAV ── */
+  nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 32px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(10,12,16,0.9);
+    backdrop-filter: blur(12px);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .nav-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--mono);
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    color: var(--accent2);
+    font-weight: 500;
+  }
+  .nav-brand .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--success);
+    box-shadow: 0 0 6px var(--success);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  .nav-badge {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 4px 10px;
+    border: 1px solid var(--border2);
+    border-radius: 4px;
+    color: var(--muted);
+    letter-spacing: 0.06em;
+  }
+
+  /* ── MAIN LAYOUT ── */
+  main {
+    flex: 1;
+    max-width: 1100px;
+    margin: 0 auto;
+    width: 100%;
+    padding: 40px 24px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+
+  /* ── HERO HEADER ── */
+  .hero {
+    grid-column: 1 / -1;
+  }
+  .hero-eyebrow {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .hero h1 {
+    font-size: clamp(28px, 4vw, 42px);
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+  }
+  .hero h1 span { color: var(--accent2); }
+  .hero-sub {
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .model-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 14px;
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 6px 12px;
+    border-radius: 4px;
+    border: 1px solid;
+  }
+  .model-status.ok    { border-color: #166534; background: #052e16; color: var(--success); }
+  .model-status.error { border-color: #7f1d1d; background: #1c0707; color: var(--danger); }
+
+  /* ── CARD ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 24px;
+  }
+  .card-title {
+    font-size: 12px;
+    font-family: var(--mono);
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* ── FORM ── */
+  .feature-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .feature-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px;
+    background: rgba(255,255,255,0.02);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    transition: border-color 0.15s;
+    cursor: pointer;
+  }
+  .feature-row:hover { border-color: var(--border2); }
+  .feature-row.active { border-color: var(--accent); background: rgba(59,130,246,0.05); }
+  .feature-label {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .feature-name {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+  }
+  .feature-desc {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+  /* Hide real checkboxes, use toggle */
+  .toggle-wrap { display: flex; align-items: center; gap: 0; }
+  input[type="checkbox"].toggle { display: none; }
+  .toggle-track {
+    width: 40px; height: 22px;
+    border-radius: 11px;
+    background: var(--border2);
+    position: relative;
+    cursor: pointer;
+    transition: background 0.2s;
+    flex-shrink: 0;
+  }
+  input[type="checkbox"].toggle:checked + .toggle-track { background: var(--accent); }
+  .toggle-thumb {
+    position: absolute;
+    top: 3px; left: 3px;
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: white;
+    transition: transform 0.2s;
+  }
+  input[type="checkbox"].toggle:checked + .toggle-track .toggle-thumb {
+    transform: translateX(18px);
+  }
+
+  .predict-btn {
+    width: 100%;
+    margin-top: 20px;
+    padding: 14px;
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-family: var(--sans);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    letter-spacing: 0.02em;
+    transition: background 0.15s, transform 0.1s;
+  }
+  .predict-btn:hover { background: var(--accent2); }
+  .predict-btn:active { transform: scale(0.98); }
+
+  /* ── RESULT PANEL ── */
+  .result-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .verdict {
+    text-align: center;
+    padding: 28px 20px;
+    border-radius: 8px;
+    border: 1px solid;
+  }
+  .verdict.churn {
+    border-color: #7f1d1d;
+    background: linear-gradient(135deg, #1c0707 0%, #0a0c10 100%);
+  }
+  .verdict.stay {
+    border-color: #166534;
+    background: linear-gradient(135deg, #052e16 0%, #0a0c10 100%);
+  }
+  .verdict-icon { font-size: 36px; margin-bottom: 8px; }
+  .verdict-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .verdict-value {
+    font-size: 32px;
+    font-weight: 700;
+    margin: 4px 0;
+    letter-spacing: -0.02em;
+  }
+  .verdict.churn .verdict-value { color: var(--danger); }
+  .verdict.stay  .verdict-value { color: var(--success); }
+  .verdict-sub { font-size: 12px; color: var(--muted); }
+
+  /* Probability bars */
+  .prob-block { display: flex; flex-direction: column; gap: 10px; }
+  .prob-row { display: flex; flex-direction: column; gap: 5px; }
+  .prob-meta { display: flex; justify-content: space-between; }
+  .prob-name { font-size: 12px; color: var(--muted); }
+  .prob-pct  { font-family: var(--mono); font-size: 13px; font-weight: 600; }
+  .bar-track { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .bar-fill  { height: 100%; border-radius: 3px; transition: width 0.5s ease; }
+  .bar-fill.churn { background: var(--danger); }
+  .bar-fill.stay  { background: var(--success); }
+
+  /* Feature impact */
+  .impact-list { display: flex; flex-direction: column; gap: 8px; }
+  .impact-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .impact-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .impact-dot.on  { background: var(--success); }
+  .impact-dot.off { background: var(--border2); }
+
+  /* Empty state */
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 300px;
+    text-align: center;
+    gap: 12px;
+    color: var(--muted);
+  }
+  .empty-icon { font-size: 40px; opacity: 0.4; }
+  .empty-title { font-size: 15px; font-weight: 500; color: var(--text); }
+  .empty-sub { font-size: 13px; }
+
+  /* API section */
+  .api-section {
+    grid-column: 1 / -1;
+  }
+  .code-block {
+    background: #0d1117;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 16px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: #7dd3fc;
+    overflow-x: auto;
+    line-height: 1.7;
+    margin-top: 10px;
+  }
+  .code-block .k { color: #c084fc; }
+  .code-block .s { color: #86efac; }
+  .code-block .c { color: #64748b; }
+  .code-block .n { color: #fbbf24; }
+
+  /* alert for missing model */
+  .alert {
+    grid-column: 1 / -1;
+    padding: 14px 18px;
+    background: #1c0707;
+    border: 1px solid #7f1d1d;
+    border-radius: 8px;
+    font-size: 13px;
+    color: #fca5a5;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50%       { opacity: 0.4; }
+  }
+
+  @media (max-width: 700px) {
+    main { grid-template-columns: 1fr; }
+    .hero { grid-column: 1; }
+    .api-section { grid-column: 1; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-brand">
+    <span class="dot"></span>
+    MONARCH INDUSTRIES — CHURN INTEL
+  </div>
+  <span class="nav-badge">LR MODEL v1.0</span>
+</nav>
+
+<main>
+
+  <!-- HERO -->
+  <div class="hero">
+    <p class="hero-eyebrow">Customer Intelligence · Logistic Regression</p>
+    <h1>Predict <span>Churn Risk</span><br/>Before It Happens</h1>
+    <p class="hero-sub">Toggle customer attributes to get an instant churn probability from your trained model.</p>
+    {% if model_loaded %}
+    <span class="model-status ok">● Model loaded &amp; ready</span>
+    {% else %}
+    <span class="model-status error">⚠ Model file not found — place .joblib in app directory</span>
+    {% endif %}
+  </div>
+
+  {% if error %}
+  <div class="alert">⚠ {{ error }}</div>
+  {% endif %}
+
+  <!-- INPUT FORM -->
+  <div class="card">
+    <p class="card-title">// Customer Profile</p>
+    <form method="POST" action="/predict" id="predictForm">
+      <div class="feature-grid">
+
+        {% set fields = [
+          ("contract_two_year",  "Contract_Two year",            "2-year contract active"),
+          ("internet_fiber",     "InternetService_Fiber optic",  "Fiber optic internet"),
+          ("online_security",    "OnlineSecurity_Yes",           "Online security add-on"),
+          ("contract_one_year",  "Contract_One year",            "1-year contract active"),
+          ("tech_support",       "TechSupport_Yes",              "Tech support add-on"),
+          ("phone_service",      "PhoneService_Yes",             "Phone service active"),
+        ] %}
+
+        {% for field, label, desc in fields %}
+        {% set val = form_values[field] if form_values else 0 %}
+        <label class="feature-row {% if val %}active{% endif %}" id="row_{{ field }}">
+          <div class="feature-label">
+            <span class="feature-name">{{ label }}</span>
+            <span class="feature-desc">{{ desc }}</span>
+          </div>
+          <div class="toggle-wrap">
+            <input
+              type="checkbox"
+              class="toggle"
+              name="{{ field }}"
+              value="1"
+              {% if val %}checked{% endif %}
+              onchange="syncToggle(this)"
+            />
+            <div class="toggle-track"><div class="toggle-thumb"></div></div>
+          </div>
+          <input type="hidden" name="{{ field }}" value="{{ val }}" id="hidden_{{ field }}" />
+        </label>
+        {% endfor %}
+
+      </div>
+      <button type="submit" class="predict-btn">Run Prediction →</button>
+    </form>
+  </div>
+
+  <!-- RESULT PANEL -->
+  <div class="result-panel">
+
+    {% if result %}
+    <!-- VERDICT -->
+    <div class="card verdict {% if result.will_churn %}churn{% else %}stay{% endif %}">
+      <div class="verdict-icon">{% if result.will_churn %}⚠{% else %}✓{% endif %}</div>
+      <p class="verdict-label">Prediction</p>
+      <p class="verdict-value">{% if result.will_churn %}WILL CHURN{% else %}WILL STAY{% endif %}</p>
+      <p class="verdict-sub">Model confidence based on 6 key features</p>
+    </div>
+
+    <!-- PROBABILITIES -->
+    <div class="card">
+      <p class="card-title">// Probability Breakdown</p>
+      <div class="prob-block">
+        <div class="prob-row">
+          <div class="prob-meta">
+            <span class="prob-name">Churn Risk</span>
+            <span class="prob-pct" style="color:var(--danger)">{{ result.churn_prob }}%</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill churn" style="width: {{ result.churn_prob }}%"></div>
+          </div>
+        </div>
+        <div class="prob-row">
+          <div class="prob-meta">
+            <span class="prob-name">Retention Likelihood</span>
+            <span class="prob-pct" style="color:var(--success)">{{ result.stay_prob }}%</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill stay" style="width: {{ result.stay_prob }}%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FEATURE SUMMARY -->
+    <div class="card">
+      <p class="card-title">// Active Features</p>
+      <div class="impact-list">
+        {% set fv = form_values %}
+        {% set items = [
+          ("Contract_Two year",           fv.contract_two_year),
+          ("InternetService_Fiber optic", fv.internet_fiber),
+          ("OnlineSecurity_Yes",          fv.online_security),
+          ("Contract_One year",           fv.contract_one_year),
+          ("TechSupport_Yes",             fv.tech_support),
+          ("PhoneService_Yes",            fv.phone_service),
+        ] %}
+        {% for name, val in items %}
+        <div class="impact-item">
+          <span class="impact-dot {% if val %}on{% else %}off{% endif %}"></span>
+          {{ name }} — <strong style="color:{% if val %}var(--success){% else %}var(--muted){% endif %}">{% if val %}YES{% else %}NO{% endif %}</strong>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    {% else %}
+    <div class="card">
+      <div class="empty-state">
+        <div class="empty-icon">◎</div>
+        <p class="empty-title">Awaiting Input</p>
+        <p class="empty-sub">Toggle customer attributes and run a prediction.</p>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- API DOCS -->
+  <div class="card api-section">
+    <p class="card-title">// JSON API — Programmatic Access</p>
+    <div class="code-block">
+<span class="c"># GET /api/predict — returns JSON</span>
+<span class="k">GET</span> <span class="s">/api/predict?contract_two_year=1&online_security=1&phone_service=1</span>
+
+<span class="c"># Example response:</span>
+{
+  <span class="n">"prediction"</span>: <span class="s">0</span>,
+  <span class="n">"label"</span>: <span class="s">"Stay"</span>,
+  <span class="n">"churn_probability"</span>: <span class="s">0.1342</span>,
+  <span class="n">"stay_probability"</span>: <span class="s">0.8658</span>
+}
+    </div>
+  </div>
+
+</main>
+
+<script>
+// Sync checkbox state with hidden input + row highlight
+function syncToggle(cb) {
+  const name = cb.name;
+  const hidden = document.getElementById('hidden_' + name);
+  const row    = document.getElementById('row_' + name);
+  if (cb.checked) {
+    hidden.value = 1;
+    row.classList.add('active');
+  } else {
+    hidden.value = 0;
+    row.classList.remove('active');
+  }
+}
+
+// Clicking the row label also fires the checkbox
+document.querySelectorAll('.feature-row').forEach(row => {
+  row.addEventListener('click', function(e) {
+    if (e.target.closest('.toggle-wrap')) return; // let the real checkbox handle it
+    const cb = row.querySelector('input.toggle');
+    cb.checked = !cb.checked;
+    syncToggle(cb);
+  });
+});
+
+// Remove duplicate hidden inputs before submit (keep only the managed ones)
+document.getElementById('predictForm').addEventListener('submit', function() {
+  document.querySelectorAll('input.toggle').forEach(cb => {
+    cb.removeAttribute('name'); // prevent duplicate submission
+  });
+});
+</script>
+
+</body>
+</html>
